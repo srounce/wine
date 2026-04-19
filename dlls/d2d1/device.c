@@ -1418,15 +1418,14 @@ static void d2d_device_context_draw_glyph_run_bitmap(struct d2d_device_context *
         DWRITE_RENDERING_MODE rendering_mode, DWRITE_MEASURING_MODE measuring_mode,
         DWRITE_TEXT_ANTIALIAS_MODE antialias_mode)
 {
-    ID2D1RectangleGeometry *geometry = NULL;
-    ID2D1BitmapBrush *opacity_brush = NULL;
+    struct d2d_brush opacity_brush_impl = {0};
     D2D1_BITMAP_PROPERTIES bitmap_desc;
     ID2D1Bitmap *opacity_bitmap = NULL;
     IDWriteGlyphRunAnalysis *analysis;
     DWRITE_TEXTURE_TYPE texture_type;
     D2D1_BRUSH_PROPERTIES brush_desc;
     IDWriteFactory2 *dwrite_factory;
-    D2D1_MATRIX_3X2_F *transform, m;
+    D2D1_MATRIX_3X2_F geometry_transform, *transform, m;
     void *opacity_values = NULL;
     size_t opacity_values_size;
     D2D1_SIZE_U bitmap_size;
@@ -1521,30 +1520,38 @@ static void d2d_device_context_draw_glyph_run_bitmap(struct d2d_device_context *
     brush_desc.transform._22 = 1.0f;
     brush_desc.transform._31 = run_rect.left;
     brush_desc.transform._32 = run_rect.top;
-    if (FAILED(hr = d2d_device_context_CreateBitmapBrush(&context->ID2D1DeviceContext6_iface,
-            opacity_bitmap, NULL, &brush_desc, &opacity_brush)))
-    {
-        ERR("Failed to create opacity bitmap brush, hr %#lx.\n", hr);
-        goto done;
-    }
+    opacity_brush_impl.type = D2D_BRUSH_TYPE_BITMAP;
+    opacity_brush_impl.opacity = 1.0f;
+    opacity_brush_impl.transform = brush_desc.transform;
+    opacity_brush_impl.u.bitmap.bitmap = unsafe_impl_from_ID2D1Bitmap(opacity_bitmap);
+    opacity_brush_impl.u.bitmap.extend_mode_x = D2D1_EXTEND_MODE_CLAMP;
+    opacity_brush_impl.u.bitmap.extend_mode_y = D2D1_EXTEND_MODE_CLAMP;
+    opacity_brush_impl.u.bitmap.interpolation_mode = D2D1_INTERPOLATION_MODE_LINEAR;
 
-    if (FAILED(hr = ID2D1Factory_CreateRectangleGeometry(context->factory, &run_rect, &geometry)))
-    {
-        ERR("Failed to create geometry, hr %#lx.\n", hr);
-        goto done;
-    }
+    geometry_transform._11 = run_rect.right - run_rect.left;
+    geometry_transform._21 = 0.0f;
+    geometry_transform._31 = run_rect.left;
+    geometry_transform._12 = 0.0f;
+    geometry_transform._22 = run_rect.bottom - run_rect.top;
+    geometry_transform._32 = run_rect.top;
 
     m = *transform;
     *transform = identity;
-    d2d_device_context_fill_geometry(context, unsafe_impl_from_ID2D1Geometry((ID2D1Geometry *)geometry),
-            unsafe_impl_from_ID2D1Brush(brush), unsafe_impl_from_ID2D1Brush((ID2D1Brush *)opacity_brush));
+    if (SUCCEEDED(hr = d2d_device_context_update_vs_cb(context, &geometry_transform, 0.0f))
+            && SUCCEEDED(hr = d2d_device_context_update_ps_cb(context,
+            unsafe_impl_from_ID2D1Brush(brush), &opacity_brush_impl, FALSE, FALSE)))
+    {
+        d2d_device_context_draw(context, D2D_SHAPE_TYPE_TRIANGLE, context->ib, 6,
+                context->unit_vb, sizeof(D2D1_POINT_2F),
+                unsafe_impl_from_ID2D1Brush(brush), &opacity_brush_impl);
+    }
+    else
+    {
+        ERR("Failed to prepare glyph bitmap draw, hr %#lx.\n", hr);
+    }
     *transform = m;
 
 done:
-    if (geometry)
-        ID2D1RectangleGeometry_Release(geometry);
-    if (opacity_brush)
-        ID2D1BitmapBrush_Release(opacity_brush);
     if (opacity_bitmap)
         ID2D1Bitmap_Release(opacity_bitmap);
     free(opacity_values);
