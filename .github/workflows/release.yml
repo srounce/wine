@@ -31,7 +31,7 @@ jobs:
           # libpipewire-0.3-dev, without which dxgi's desktop duplication is a stub.
           sudo apt-get install -y flex bison gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 \
             g++-mingw-w64-x86-64 g++-mingw-w64-i686 \
-            libusb-1.0-0-dev libudev-dev libpipewire-0.3-dev
+            libusb-1.0-0-dev libudev-dev libpipewire-0.3-dev libxtst-dev
 
       - name: Configure
         # A single WoW64 build: 64-bit host libraries serving both 64-bit and
