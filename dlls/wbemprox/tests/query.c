@@ -2655,7 +2655,7 @@ static void test_Win32_PnPEntity( IWbemServices *services )
     HRESULT hr;
     IEnumWbemClassObject *enm;
     IWbemClassObject *obj;
-    VARIANT val;
+    VARIANT val, val2;
     CIMTYPE type;
     ULONG count, i;
     BSTR bstr;
@@ -2685,6 +2685,18 @@ static void test_Win32_PnPEntity( IWbemServices *services )
             {
                 ok( V_VT( &val ) == VT_BSTR, "unexpected variant type %#x\n", V_VT( &val ) );
                 ok( type == CIM_STRING, "unexpected type %#lx\n", type );
+
+                hr = IWbemClassObject_Get( obj, L"PNPDeviceID", 0, &val2, &type, NULL );
+                ok( hr == S_OK, "got %#lx\n", hr );
+                if (SUCCEEDED( hr ))
+                {
+                    ok( V_VT( &val2 ) == VT_BSTR, "unexpected variant type %#x\n", V_VT( &val2 ) );
+                    ok( type == CIM_STRING, "unexpected type %#lx\n", type );
+                    if (V_VT( &val ) == VT_BSTR && V_VT( &val2 ) == VT_BSTR)
+                        ok( !wcsicmp( V_BSTR( &val ), V_BSTR( &val2 ) ), "DeviceId %s, PNPDeviceID %s\n",
+                            wine_dbgstr_w(V_BSTR( &val )), wine_dbgstr_w(V_BSTR( &val2 )) );
+                    VariantClear( &val2 );
+                }
                 VariantClear( &val );
             }
         }
