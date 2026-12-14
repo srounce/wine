@@ -390,6 +390,7 @@ static const struct column col_pnpentity[] =
     { L"DeviceId",             CIM_STRING|COL_FLAG_DYNAMIC },
     { L"Manufacturer",         CIM_STRING },
     { L"Name",                 CIM_STRING|COL_FLAG_DYNAMIC },
+    { L"PNPDeviceID",          CIM_STRING|COL_FLAG_DYNAMIC },
     { L"Service",              CIM_STRING|COL_FLAG_DYNAMIC },
 };
 static const struct column col_printer[] =
@@ -979,6 +980,7 @@ struct record_pnpentity
     const WCHAR *device_id;
     const WCHAR *manufacturer;
     const WCHAR *name;
+    const WCHAR *pnpdevice_id;
     const WCHAR *service;
 };
 struct record_printer
@@ -3710,6 +3712,7 @@ static struct record_pnpentity *get_pnp_entities( UINT *count )
                             ret[i].device_id = wcsupr( device_id );
                             ret[i].manufacturer = L"The Wine Project";
                             ret[i].name = ret[i].caption ? wcsdup( ret[i].caption ) : NULL;
+                            ret[i].pnpdevice_id = wcsdup( ret[i].device_id );
                             ret[i].service = get_reg_value( key_instance, L"Service" );
                             RegCloseKey( key_instance );
                             if (++i >= nb_allocated)
@@ -3725,6 +3728,7 @@ static struct record_pnpentity *get_pnp_entities( UINT *count )
                                         free( (void *)ret[i].description );
                                         free( (void *)ret[i].device_id );
                                         free( (void *)ret[i].name );
+                                        free( (void *)ret[i].pnpdevice_id );
                                         free( (void *)ret[i].service );
                                     }
                                     goto done;
@@ -3775,6 +3779,7 @@ static enum fill_status fill_pnpentity( struct table *table, const struct expr *
         rec->device_id    = entities[i].device_id;
         rec->manufacturer = entities[i].manufacturer;
         rec->name         = entities[i].name;
+        rec->pnpdevice_id = entities[i].pnpdevice_id;
         rec->service      = entities[i].service;
         if (!match_row( table, row, cond, &status ))
         {
